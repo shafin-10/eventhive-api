@@ -1,5 +1,5 @@
 import { pool } from "../../db";
-import type { ILoginUser, IUser } from "../../types/user.interface";
+import type { ILoginUser, IUser } from "./auth.interface";
 import bcrypt from "bcrypt";
 import { AppError } from '../../utils/AppError';
 import jwt, { type JwtPayload } from "jsonwebtoken";
