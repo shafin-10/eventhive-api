@@ -1,37 +1,68 @@
-import type { Request, Response } from "express";
 import type { IEventInput, IUpdateEventInput } from "./event.interface";
 import { pool } from "../../db";
-import { AppError } from '../../utils/AppError';
+import { AppError, type IValidationError } from "../../utils/AppError";
 
 //create event
 const createEventInDb = async (organizerId: number, payload: IEventInput) => {
+  if (!payload || typeof payload !== "object") {
+    throw new AppError("Validation Error", 400, [
+      { field: "body", message: "Request body is required" },
+    ]);
+  }
+
   const { title, description, category, date, location, total_seats, price } =
-    payload;
+    payload as unknown as Record<string, unknown>;
+
+  const errors: IValidationError[] = [];
+
+  if (typeof title !== "string" || title.trim().length === 0) {
+    errors.push({ field: "title", message: "Title is required" });
+  }
+
+  if (typeof description !== "string" || description.trim().length === 0) {
+    errors.push({ field: "description", message: "Description is required" });
+  }
+
+  if (typeof category !== "string" || category.trim().length === 0) {
+    errors.push({ field: "category", message: "Category is required" });
+  }
+
+  let eventDate: Date | null = null;
+  if (typeof date !== "string" || date.trim().length === 0) {
+    errors.push({ field: "date", message: "Valid event date is required" });
+  } else {
+    const parsedDate = new Date(date);
+    if (isNaN(parsedDate.getTime())) {
+      errors.push({ field: "date", message: "Invalid event date" });
+    } else {
+      eventDate = parsedDate;
+    }
+  }
+
+  if (typeof location !== "string" || location.trim().length === 0) {
+    errors.push({ field: "location", message: "Location is required" });
+  }
 
   if (
-    !title ||
-    !description ||
-    !category ||
-    !date ||
-    !location ||
-    total_seats === undefined ||
-    price === undefined
+    typeof total_seats !== "number" ||
+    !Number.isInteger(total_seats) ||
+    total_seats <= 0
   ) {
-    throw new AppError("All fields are required", 400);
+    errors.push({
+      field: "total_seats",
+      message: "Total seats must be a positive integer",
+    });
   }
 
-  const eventDate = new Date(date);
-
-  if (isNaN(eventDate.getTime())) {
-    throw new AppError("Invalid event date", 400);
+  if (typeof price !== "number" || !Number.isFinite(price) || price < 0) {
+    errors.push({
+      field: "price",
+      message: "Price must be a non-negative number",
+    });
   }
 
-  if (!Number.isInteger(total_seats) || total_seats <= 0) {
-    throw new AppError("Total seats must be a positive integer", 400);
-  }
-
-  if (price < 0) {
-    throw new AppError("Price cannot be negative", 400);
+  if (errors.length > 0) {
+    throw new AppError("Validation Error", 400, errors);
   }
 
   const result = await pool.query(
@@ -49,11 +80,11 @@ const createEventInDb = async (organizerId: number, payload: IEventInput) => {
     VALUES ($1, $2, $3, $4, $5, $6, $6, $7, $8)
     RETURNING *`,
     [
-      title,
-      description,
-      category,
+      (title as string).trim(),
+      (description as string).trim(),
+      (category as string).trim(),
       eventDate,
-      location,
+      (location as string).trim(),
       total_seats,
       price,
       organizerId,
@@ -124,9 +155,19 @@ const getEventsByIdInDb = async (id: string) => {
 const updateEventInDB = async (
   id: string,
   organizerId: number,
+  userRole: string,
   payload: IUpdateEventInput,
 ) => {
   const eventId = Number(id);
+
+  if (
+    !/^\d+$/.test(id) ||
+    !Number.isInteger(eventId) ||
+    eventId <= 0 ||
+    eventId > 2147483647
+  ) {
+    throw new AppError("Invalid event ID", 400);
+  }
 
   const client = await pool.connect();
 
@@ -150,9 +191,15 @@ const updateEventInDB = async (
 
     const event = eventResult.rows[0];
 
-    // 2. Check event ownership
-    if (Number(event.organizer_id) !== organizerId) {
+    // 2. Check role and event ownership
+    if (userRole !== "organizer" || Number(event.organizer_id) !== organizerId) {
       throw new AppError("You are not the owner of this event", 403);
+    }
+
+    if (!payload || typeof payload !== "object") {
+      throw new AppError("Validation Error", 400, [
+        { field: "body", message: "At least one field is required to update" },
+      ]);
     }
 
     // 3. Define allowed fields
@@ -172,35 +219,84 @@ const updateEventInDB = async (
     );
 
     if (updates.length === 0) {
-      throw new AppError(
-        "At least one field is required to update",
-        400,
-      );
+      throw new AppError("Validation Error", 400, [
+        { field: "body", message: "At least one field is required to update" },
+      ]);
     }
 
-    // 5. Reject unsupported fields
-    for (const [key] of updates) {
+    // 5. Reject unsupported fields and validate field values
+    const errors: IValidationError[] = [];
+    const validatedUpdates: [string, unknown][] = [];
+
+    for (const [key, value] of updates) {
       if (!allowedFields[key]) {
-        throw new AppError(`Invalid update field: ${key}`, 400);
+        errors.push({ field: key, message: `Invalid update field: ${key}` });
+        continue;
       }
+
+      if (
+        key === "title" ||
+        key === "description" ||
+        key === "category" ||
+        key === "location"
+      ) {
+        if (typeof value !== "string" || value.trim().length === 0) {
+          errors.push({
+            field: key,
+            message: `${key} must be a non-empty string`,
+          });
+        } else {
+          validatedUpdates.push([key, value.trim()]);
+        }
+      } else if (key === "date") {
+        if (typeof value !== "string" || value.trim().length === 0) {
+          errors.push({ field: "date", message: "Valid event date is required" });
+        } else {
+          const parsedDate = new Date(value);
+          if (isNaN(parsedDate.getTime())) {
+            errors.push({ field: "date", message: "Invalid event date" });
+          } else {
+            validatedUpdates.push([key, parsedDate]);
+          }
+        }
+      } else if (key === "total_seats") {
+        if (
+          typeof value !== "number" ||
+          !Number.isInteger(value) ||
+          value <= 0
+        ) {
+          errors.push({
+            field: "total_seats",
+            message: "Total seats must be a positive integer",
+          });
+        } else {
+          validatedUpdates.push([key, value]);
+        }
+      } else if (key === "price") {
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+          errors.push({
+            field: "price",
+            message: "Price must be a non-negative number",
+          });
+        } else {
+          validatedUpdates.push([key, value]);
+        }
+      }
+    }
+
+    if (errors.length > 0) {
+      throw new AppError("Validation Error", 400, errors);
     }
 
     // 6. Handle seat adjustment business logic
     let availableSeats: number | undefined;
 
-    const newTotalSeats = updates.find(
+    const newTotalSeats = validatedUpdates.find(
       ([key]) => key === "total_seats",
     );
 
     if (newTotalSeats) {
-      const totalSeats = Number(newTotalSeats[1]);
-
-      if (!Number.isInteger(totalSeats) || totalSeats <= 0) {
-        throw new AppError(
-          "Total seats must be a positive integer",
-          400,
-        );
-      }
+      const totalSeats = newTotalSeats[1] as number;
 
       // Count confirmed tickets
       const soldResult = await client.query(
@@ -230,7 +326,7 @@ const updateEventInDB = async (
     const setClauses: string[] = [];
     const values: unknown[] = [];
 
-    for (const [key, value] of updates) {
+    for (const [key, value] of validatedUpdates) {
       values.push(value);
 
       setClauses.push(
@@ -281,9 +377,18 @@ const updateEventInDB = async (
 const deleteEventInDb = async (
   id: string,
   organizerId: number,
+  userRole: string,
 ) => {
-  
   const eventId = Number(id);
+
+  if (
+    !/^\d+$/.test(id) ||
+    !Number.isInteger(eventId) ||
+    eventId <= 0 ||
+    eventId > 2147483647
+  ) {
+    throw new AppError("Invalid event ID", 400);
+  }
 
   const client = await pool.connect();
 
@@ -307,8 +412,8 @@ const deleteEventInDb = async (
 
     const event = eventResult.rows[0];
 
-    // 2. Check event ownership
-    if (Number(event.organizer_id) !== organizerId) {
+    // 2. Check role and event ownership
+    if (userRole !== "organizer" || Number(event.organizer_id) !== organizerId) {
       throw new AppError(
         "Not the owner",
         403,

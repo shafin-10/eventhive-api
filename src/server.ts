@@ -3,9 +3,9 @@ import config from "./config/index";
 import { initDB } from "./db";
 
 const main = async () => {
-  initDB();
+  await initDB();
   app.listen(config.port, () => {
-    console.log(`Server litsening to port ${config.port}`);
+    console.log(`Server listening on port ${config.port}`);
   });
 };
 

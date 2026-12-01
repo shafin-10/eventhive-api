@@ -20,15 +20,20 @@ app.use("/api/v1/auth", authRoute);
 app.use("/api/v1/events", eventRoute);
 app.use("/api/v1/bookings", bookingRoute);
 
-
-app.use(errorHandler);
-
-
 app.get("/", (req: Request, res: Response) => {
   res.status(200).json({
     success: true,
     message: "this is root route"
   });
 });
+
+app.use((req: Request, res: Response) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found",
+  });
+});
+
+app.use(errorHandler);
 
 export default app;

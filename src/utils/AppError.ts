@@ -1,9 +1,19 @@
+export interface IValidationError {
+    field: string;
+    message: string;
+}
+
 export class AppError extends Error {
     public statusCode: number;
     public status: string;
     public isOperational: boolean;
+    public errors?: IValidationError[];
 
-    constructor(message: string, statusCode: number) {
+    constructor(
+        message: string,
+        statusCode: number,
+        errors?: IValidationError[],
+    ) {
         super(message);
 
         this.statusCode = statusCode;
@@ -12,6 +22,10 @@ export class AppError extends Error {
             : "error";
 
         this.isOperational = true;
+
+        if (errors) {
+            this.errors = errors;
+        }
 
         Error.captureStackTrace(this, this.constructor);
     }

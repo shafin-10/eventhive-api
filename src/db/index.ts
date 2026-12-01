@@ -14,11 +14,21 @@ export const initDB = async () => {
                 name VARCHAR(255) NOT NULL,
                 email VARCHAR(255) UNIQUE NOT NULL,
                 password VARCHAR(255) NOT NULL,
-                role VARCHAR(20) NOT NULL DEFAULT 'attendee',
-                created_at TIMESTAMP DEFAULT NOW(),
-                updated_at TIMESTAMP DEFAULT NOW()
+                role VARCHAR(20) NOT NULL DEFAULT 'attendee' CHECK (role IN ('attendee', 'organizer')),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
             `);
+
+    await pool.query(`
+      DO $$
+      BEGIN
+        ALTER TABLE users
+          ADD CONSTRAINT users_role_check CHECK (role IN ('attendee', 'organizer'));
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
 
     // query to create EVENTS table
     await pool.query(`
@@ -27,7 +37,7 @@ export const initDB = async () => {
                 title VARCHAR(255) NOT NULL,
                 description TEXT NOT NULL, 
                 category VARCHAR(100) NOT NULL,
-                date TIMESTAMP NOT NULL,
+                date TIMESTAMPTZ NOT NULL,
                 location TEXT NOT NULL,
                 total_seats INT NOT NULL CHECK(total_seats > 0),
                 available_seats INT NOT NULL CHECK(
@@ -35,8 +45,8 @@ export const initDB = async () => {
                 ),
                 price NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (price >= 0),
                 organizer_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-                created_at TIMESTAMP DEFAULT NOW(),
-                updated_at TIMESTAMP DEFAULT NOW()
+                created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             )
             `);
 
@@ -48,11 +58,22 @@ export const initDB = async () => {
             attendee_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
             tickets_booked INT NOT NULL CHECK(tickets_booked > 0),
             total_price NUMERIC(10,2) NOT NULL DEFAULT 0.00 CHECK (total_price >= 0),
-            status VARCHAR(100) NOT NULL DEFAULT 'confirmed',
-            created_at TIMESTAMP DEFAULT NOW(),
-            updated_at TIMESTAMP DEFAULT NOW()
+            status VARCHAR(20) NOT NULL DEFAULT 'confirmed' CHECK (status IN ('confirmed', 'cancelled')),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
             `);
+
+    await pool.query(`
+      DO $$
+      BEGIN
+        ALTER TABLE bookings
+          ADD CONSTRAINT bookings_status_check CHECK (status IN ('confirmed', 'cancelled'));
+      EXCEPTION
+        WHEN duplicate_object THEN NULL;
+      END $$;
+    `);
+
     console.log("Database connected");
   } catch (error) {
     console.log(error);

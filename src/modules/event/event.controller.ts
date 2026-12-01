@@ -43,7 +43,7 @@ const getEventsById = async (req: Request, res: Response) => {
   sendResponse(res, {
     statusCode: 200,
     success: true,
-    message: "Events retrieved successfully",
+    message: "Event retrieved successfully",
     data: result,
   });
 };
@@ -52,10 +52,12 @@ const getEventsById = async (req: Request, res: Response) => {
 const updateEvent = async (req: Request, res: Response) => {
   const { id } = req.params;
   const organizerId = req.user?.id;
+  const userRole = req.user?.role;
 
   const result = await eventService.updateEventInDB(
     id as string,
     organizerId,
+    userRole,
     req.body,
   );
 
@@ -71,8 +73,9 @@ const updateEvent = async (req: Request, res: Response) => {
 const deleteEvent = async (req: Request, res: Response) => {
   const { id } = req.params;
   const organizerId = req.user?.id;
+  const userRole = req.user?.role;
 
-  const result = await eventService.deleteEventInDb(id as string, organizerId);
+  await eventService.deleteEventInDb(id as string, organizerId, userRole);
 
   sendResponse(res, {
     statusCode: 200,
