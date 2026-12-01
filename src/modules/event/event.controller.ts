@@ -14,11 +14,11 @@ const createEvent = async (req: Request, res: Response) => {
   const result = await eventService.createEventInDb(organizerId, eventData);
 
   sendResponse(res, {
-    statusCode : 201,
-    success : true,
-    message : "Event created successfully",
-    data : result
-  })
+    statusCode: 201,
+    success: true,
+    message: "Event created successfully",
+    data: result,
+  });
 };
 
 // Get All Events (With Optional Search Query)
@@ -28,11 +28,11 @@ const getAllEvents = async (req: Request, res: Response) => {
   const result = await eventService.getAllEvenetsInDb(search);
 
   sendResponse(res, {
-    statusCode : 200,
-    success : true,
-    message : "Events retrieved successfully",
-    data : result
-  })
+    statusCode: 200,
+    success: true,
+    message: "Events retrieved successfully",
+    data: result,
+  });
 };
 
 // get single event by id
@@ -41,11 +41,11 @@ const getEventsById = async (req: Request, res: Response) => {
   const result = await eventService.getEventsByIdInDb(id as string);
 
   sendResponse(res, {
-    statusCode : 200,
-    success : true,
-    message : "Events retrieved successfully",
-    data : result
-  })
+    statusCode: 200,
+    success: true,
+    message: "Events retrieved successfully",
+    data: result,
+  });
 };
 
 // Update Event
@@ -60,15 +60,27 @@ const updateEvent = async (req: Request, res: Response) => {
   );
 
   sendResponse(res, {
-    statusCode : 200,
-    success : true,
-    message : "Event updated successfully",
-    data : result
-  })
-}
+    statusCode: 200,
+    success: true,
+    message: "Event updated successfully",
+    data: result,
+  });
+};
 
 //delete Event
-const deleteEvent = async () => {};
+const deleteEvent = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const organizerId = req.user?.id;
+
+  const result = await eventService.deleteEventInDb(id as string, organizerId);
+
+  sendResponse(res, {
+    statusCode: 200,
+    success: true,
+    message: "Event deleted successfully",
+    data: null,
+  });
+};
 
 export const eventController = {
   createEvent,

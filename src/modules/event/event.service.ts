@@ -278,7 +278,82 @@ const updateEventInDB = async (
 };
 
 //delete event
-const deleteEventInDb = async () => {};
+const deleteEventInDb = async (
+  id: string,
+  organizerId: number,
+) => {
+  const eventId = Number(id);
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // 1. Find event and lock the row
+    const eventResult = await client.query(
+      `
+      SELECT *
+      FROM events
+      WHERE id = $1
+      FOR UPDATE
+      `,
+      [eventId],
+    );
+
+    if (eventResult.rows.length === 0) {
+      throw new AppError("Event not found", 404);
+    }
+
+    const event = eventResult.rows[0];
+
+    // 2. Check event ownership
+    if (Number(event.organizer_id) !== organizerId) {
+      throw new AppError(
+        "Not the owner",
+        403,
+      );
+    }
+
+    // 3. Check confirmed bookings
+    const bookingResult = await client.query(
+      `
+      SELECT id
+      FROM bookings
+      WHERE event_id = $1
+      AND status = 'confirmed'
+      LIMIT 1
+      `,
+      [eventId],
+    );
+
+    if (bookingResult.rows.length > 0) {
+      throw new AppError(
+        "Cannot delete event because it has confirmed bookings",
+        400,
+      );
+    }
+
+    // 4. Delete event
+    await client.query(
+      `
+      DELETE FROM events
+      WHERE id = $1
+      `,
+      [eventId],
+    );
+
+    // 5. Commit transaction
+    await client.query("COMMIT");
+
+    return null;
+
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+};
 
 export const eventService = {
   createEventInDb,
