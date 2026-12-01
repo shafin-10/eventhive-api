@@ -85,7 +85,7 @@ Tables are initialized automatically on startup via `initDB()` in `src/db/index.
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPO_URL>
+git clone https://github.com/shafin-10/eventhive-api
 cd eventhive
 ```
 
