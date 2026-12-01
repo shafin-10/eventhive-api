@@ -1,4 +1,3 @@
-
 import type { NextFunction, Request, Response } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import config from "../config";
@@ -15,20 +14,29 @@ const auth = (...roles: Role[]) => {
     try {
       const authHeader = req.headers.authorization;
 
-      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      if (!authHeader) {
         throw new AppError("Unauthorized access", 401);
       }
 
-      const token = authHeader.split(" ")[1];
+      const token = authHeader.startsWith("Bearer ")
+        ? authHeader.slice(7).trim()
+        : authHeader.trim();
 
       if (!token) {
         throw new AppError("Unauthorized access", 401);
       }
 
-      const decoded = jwt.verify(
-        token,
-        config.secret_key,
-      ) as AuthTokenPayload;
+      // Handle invalid or expired JWT
+      let decoded: AuthTokenPayload;
+
+      try {
+        decoded = jwt.verify(
+          token,
+          config.secret_key,
+        ) as AuthTokenPayload;
+      } catch (error) {
+        throw new AppError("Invalid or expired token", 401);
+      }
 
       if (!decoded.id) {
         throw new AppError("Invalid token", 401);

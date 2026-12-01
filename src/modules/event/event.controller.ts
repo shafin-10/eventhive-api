@@ -1,1 +1,63 @@
+import type { Request, Response } from "express";
+import { eventService } from "./event.service";
+import { AppError } from "../../utils/AppError";
+import sendResponse from "../../utils/sendReponse";
 
+//create event
+const createEvent = async (req: Request, res: Response) => {
+  const organizerId = req.user?.id;
+  const eventData = req.body;
+
+  if (!organizerId) {
+    throw new AppError("Unauthorized", 401);
+  }
+  const result = await eventService.createEventInDb(organizerId, eventData);
+
+  sendResponse(res, {
+    statusCode : 201,
+    success : true,
+    message : "Event created successfully",
+    data : result
+  })
+};
+
+// Get All Events (With Optional Search Query)
+const getAllEvents = async (req: Request, res: Response) => {
+  const search = req.query.search as string | undefined;
+
+  const result = await eventService.getAllEvenetsInDb(search);
+
+  sendResponse(res, {
+    statusCode : 200,
+    success : true,
+    message : "Events retrieved successfully",
+    data : result
+  })
+};
+
+// get single event by id
+const getEventsById = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const result = await eventService.getEventsByIdInDb(id as string);
+
+  sendResponse(res, {
+    statusCode : 200,
+    success : true,
+    message : "Events retrieved successfully",
+    data : result
+  })
+};
+
+// Update Event
+const updateEvent = async () => {};
+
+//delete Event
+const deleteEvent = async () => {};
+
+export const eventController = {
+  createEvent,
+  getAllEvents,
+  getEventsById,
+  updateEvent,
+  deleteEvent,
+};
