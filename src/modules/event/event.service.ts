@@ -282,6 +282,7 @@ const deleteEventInDb = async (
   id: string,
   organizerId: number,
 ) => {
+  
   const eventId = Number(id);
 
   const client = await pool.connect();
