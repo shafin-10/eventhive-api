@@ -4,7 +4,7 @@ A modular, scalable backend platform for managing community events, ticket booki
 
 ## 🔗 Links
 
-- **Live Deployment URL:** `<ADD_YOUR_LIVE_DEPLOYMENT_URL_HERE>`
+- **Live Deployment URL:** https://eventhive-api-chi.vercel.app/
 - **Technical Interview Video:** `<ADD_YOUR_GOOGLE_DRIVE_OR_YOUTUBE_UNLISTED_LINK_HERE>`
 
 ---
