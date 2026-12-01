@@ -49,7 +49,23 @@ const getEventsById = async (req: Request, res: Response) => {
 };
 
 // Update Event
-const updateEvent = async () => {};
+const updateEvent = async (req: Request, res: Response) => {
+  const { id } = req.params;
+  const organizerId = req.user?.id;
+
+  const result = await eventService.updateEventInDB(
+    id as string,
+    organizerId,
+    req.body,
+  );
+
+  sendResponse(res, {
+    statusCode : 200,
+    success : true,
+    message : "Event updated successfully",
+    data : result
+  })
+}
 
 //delete Event
 const deleteEvent = async () => {};
